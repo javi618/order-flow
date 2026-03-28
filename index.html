@@ -1,0 +1,1315 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Order Flow Monitor · BTC</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230a0b0e'/><text x='16' y='22' text-anchor='middle' font-size='18' font-weight='bold' fill='%23F0B90B'>₿</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--mono:'JetBrains Mono','SF Mono','Consolas',monospace;--sans:'Inter','Helvetica Neue',Arial,sans-serif}
+body.light{
+  --bg:#f4f5f7;--bg2:#fff;--surface:rgba(0,0,0,0.03);--surfaceH:rgba(0,0,0,0.05);
+  --border:rgba(0,0,0,0.09);--borderS:rgba(0,0,0,0.05);
+  --text:#1a1c20;--dim:rgba(0,0,0,0.45);--dimmer:rgba(0,0,0,0.25);
+  --tipBg:#1a1c22;--tipText:#e2e4e9;--tipBorder:rgba(255,255,255,0.1);
+  --green:#16a34a;--greenT:rgba(22,163,74,0.12);
+  --red:#dc2626;--redT:rgba(220,38,38,0.12);
+  --amber:#d97706;--amberT:rgba(217,119,6,0.12);
+  --blue:#2563eb;--blueT:rgba(37,99,235,0.08);
+  --cUpA:rgba(22,163,74,0.75);--cDnA:rgba(220,38,38,0.75);
+  --cUpW:rgba(22,163,74,0.4);--cDnW:rgba(220,38,38,0.4);
+  --cvdLine:rgba(37,99,235,0.5);--gridLine:rgba(0,0,0,0.05);
+  --panelShadow:0 1px 3px rgba(0,0,0,0.06);
+  --bin:#C99A06;--cb:#0047DD;--hl:#059669;
+}
+body.dark{
+  --bg:#0a0b0e;--bg2:#111318;--surface:rgba(255,255,255,0.03);--surfaceH:rgba(255,255,255,0.06);
+  --border:rgba(255,255,255,0.07);--borderS:rgba(255,255,255,0.04);
+  --text:#e2e4e9;--dim:rgba(255,255,255,0.4);--dimmer:rgba(255,255,255,0.22);
+  --tipBg:#1e2028;--tipText:#e2e4e9;--tipBorder:rgba(255,255,255,0.1);
+  --green:#22c55e;--greenT:rgba(34,197,94,0.14);
+  --red:#ef4444;--redT:rgba(239,68,68,0.14);
+  --amber:#f59e0b;--amberT:rgba(245,158,11,0.14);
+  --blue:#3b82f6;--blueT:rgba(59,130,246,0.1);
+  --cUpA:rgba(34,197,94,0.8);--cDnA:rgba(239,68,68,0.8);
+  --cUpW:rgba(34,197,94,0.5);--cDnW:rgba(239,68,68,0.5);
+  --cvdLine:rgba(59,130,246,0.6);--gridLine:rgba(255,255,255,0.04);
+  --panelShadow:none;
+  --bin:#F0B90B;--cb:#4B8BFF;--hl:#6EE7B7;
+}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);padding:14px;min-height:100vh;transition:background .2s,color .2s}
+
+.hdr{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;flex-wrap:wrap;gap:6px}
+.hdr h1{font-size:16px;font-weight:700;letter-spacing:-0.02em}
+.hdr .sub{font-size:9px;color:var(--dim);margin-top:2px;letter-spacing:.06em}
+.hdr-r{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.pill{background:var(--surface);border:1px solid var(--border);border-radius:4px;color:var(--dim);font-size:9px;padding:3px 8px;cursor:pointer;font-family:var(--mono);transition:all .15s;white-space:nowrap}
+.pill:hover{border-color:var(--dim)}.pill.on{color:var(--amber);border-color:rgba(217,119,6,.3);background:var(--amberT)}
+.dot{width:6px;height:6px;border-radius:50%;background:gray;display:inline-block;transition:all .3s}
+.dot.connected{background:var(--green);box-shadow:0 0 4px var(--green)}.dot.reconnecting{background:var(--amber)}.dot.error{background:var(--red)}
+.conn{display:flex;gap:6px;align-items:center}
+.ci{display:flex;align-items:center;gap:3px;font-size:9px}
+.sbar{display:flex;gap:12px;margin-bottom:10px;padding:6px 10px;background:var(--surface);border-radius:5px;font-size:9px;font-family:var(--mono);color:var(--dim);flex-wrap:wrap;align-items:center;border:1px solid var(--border)}
+.sbar .v{color:var(--text)}.spill{padding:2px 7px;border-radius:3px;font-weight:700;font-size:10px}
+.panel{background:var(--bg2);border-radius:7px;border:1px solid var(--border);box-shadow:var(--panelShadow);overflow:hidden;transition:background .2s}
+.ph{padding:8px 10px;border-bottom:1px solid var(--borderS);font-size:9px;letter-spacing:.07em;color:var(--dim);display:flex;justify-content:space-between;align-items:center;gap:4px}
+.pb{padding:8px 10px}
+canvas{display:block;width:100%}
+.tfs{display:flex;gap:1px;background:var(--surface);border-radius:3px;padding:2px}
+.tfb{font-size:9px;font-family:var(--mono);padding:2px 5px;border:none;background:transparent;color:var(--dim);cursor:pointer;border-radius:2px;transition:all .12s}
+.tfb:hover{color:var(--text)}.tfb.on{background:var(--text);color:var(--bg);font-weight:600}
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--borderS)}
+.tab{flex:1;padding:7px 8px;font-size:9px;font-family:var(--mono);letter-spacing:.05em;color:var(--dim);cursor:pointer;text-align:center;border-bottom:2px solid transparent;transition:all .15s}
+.tab:hover{color:var(--text)}.tab.on{color:var(--text);border-bottom-color:var(--amber)}
+.ti{display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;border-radius:50%;background:var(--surface);border:1px solid var(--border);color:var(--dim);font-size:8px;font-weight:700;cursor:help;margin-left:3px;font-family:var(--sans);flex-shrink:0}
+#gtip{position:fixed;z-index:9999;background:var(--tipBg);border:1px solid var(--tipBorder);border-radius:5px;padding:8px 10px;font-size:10px;color:var(--tipText);line-height:1.45;width:280px;display:none;font-family:var(--sans);box-shadow:0 8px 25px rgba(0,0,0,.4);pointer-events:none}
+#gtip b{color:var(--amber)}
+.g1{display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:8px}
+.g3{display:grid;grid-template-columns:260px 1fr 340px;gap:8px;margin-bottom:8px;align-items:start}
+@media(max-width:1100px){.g3{grid-template-columns:1fr 1fr}.g3>:nth-child(3){grid-column:span 2}}
+@media(max-width:700px){.g3{grid-template-columns:1fr}}
+.mtf-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+@media(max-width:900px){.mtf-grid{grid-template-columns:repeat(4,1fr)}}
+.mtf-card{padding:7px 5px;background:var(--surface);border-radius:4px;text-align:center;cursor:pointer;transition:all .15s;border:1px solid transparent}
+.mtf-card:hover{border-color:var(--border)}.mtf-card.sel{border-color:var(--amber);background:var(--amberT)}
+.mtf-tf{font-size:9px;font-family:var(--mono);color:var(--dim);font-weight:600;letter-spacing:.05em}
+.mtf-dir{font-size:10px;font-weight:700;margin:3px 0 1px}
+.mtf-prob{font-size:15px;font-weight:700;font-family:var(--mono);line-height:1}
+.mtf-conf{font-size:8px;color:var(--dim);margin-top:2px;letter-spacing:.04em}
+.mtr{position:relative;height:22px;background:var(--surface);border-radius:3px;overflow:hidden}
+.mtr-f{position:absolute;top:0;height:100%;transition:all .3s}
+.mtr-c{position:absolute;left:50%;top:0;width:1px;height:100%;background:var(--border)}
+.mtr-d{position:absolute;top:50%;width:9px;height:9px;border-radius:50%;transform:translate(-50%,-50%);transition:all .3s}
+.mtr-v{text-align:center;margin-top:5px;font-size:15px;font-weight:700;font-family:var(--mono)}
+.fund-info{padding:5px 10px;display:flex;gap:12px;align-items:center;border-top:1px solid var(--borderS);font-size:9px;font-family:var(--mono)}
+.fund-lbl{color:var(--dim);letter-spacing:.04em}
+.fv{font-weight:700;font-size:11px}
+.exg{display:grid;grid-template-columns:1fr;gap:3px}
+.exc{padding:6px 8px;background:var(--surface);border-radius:4px;display:flex;justify-content:space-between;align-items:center}
+.exn{font-size:9px;font-weight:600;letter-spacing:.04em}
+.exv{font-family:var(--mono);font-size:12px;font-weight:700}
+.exvol{font-size:8px;color:var(--dim);margin-top:1px}
+.lscr{overflow-y:auto}
+.expand-wrap .lscr{max-height:none}
+.lr{padding:5px 8px;border-bottom:1px solid var(--borderS);display:grid;gap:5px;align-items:center;font-size:9px;font-family:var(--mono)}
+.wlr{grid-template-columns:48px 34px 1fr 55px}
+.alr{grid-template-columns:48px 34px 28px 1fr 65px}
+.le{padding:12px;text-align:center;color:var(--dimmer);font-size:10px}
+.db{font-size:8px;padding:1px 4px;border-radius:2px;font-weight:700;text-align:center;letter-spacing:.03em}
+.db.buy{color:var(--green);background:var(--greenT)}.db.sell{color:var(--red);background:var(--redT)}
+.db.tf{color:var(--blue);background:var(--blueT);font-weight:600}
+.tscr{flex:1;max-height:100%;overflow-y:auto;font-family:var(--mono);font-size:9px}
+.tr{display:grid;grid-template-columns:32px 68px 50px 1fr;gap:3px;padding:2px 6px}
+.te{padding:10px;text-align:center;color:var(--dimmer)}
+.cf{padding:6px 8px;border-top:1px solid var(--borderS);font-size:8px;color:var(--dimmer);line-height:1.4}
+::-webkit-scrollbar{width:3px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+@keyframes fl{0%{background:var(--amberT)}100%{background:transparent}}.fl{animation:fl 1.2s ease-out}
+/* Expandable panels - no CSS transition, JS-driven */
+.expand-wrap{position:relative}
+.expand-wrap.collapsed{max-height:150px;overflow:hidden}
+.expand-wrap.collapsed::after{content:'';position:absolute;bottom:0;left:0;right:0;height:28px;background:linear-gradient(transparent,var(--bg2));pointer-events:none;z-index:1}
+.expand-wrap.expanded{max-height:500px;overflow-y:auto}
+.expand-btn{display:block;width:100%;padding:4px;border:none;background:var(--surface);color:var(--dim);font-size:8px;font-family:var(--mono);cursor:pointer;letter-spacing:.05em;border-top:1px solid var(--borderS);position:relative;z-index:2}
+.expand-btn:hover{color:var(--text);background:var(--surfaceH)}
+/* Sortable headers */
+.sort-hdr{display:grid;gap:5px;padding:2px 8px;font-size:8px;font-family:var(--mono);color:var(--dim);letter-spacing:.04em;border-bottom:1px solid var(--borderS)}
+.sort-hdr span{cursor:pointer;user-select:none;transition:color .15s}
+.sort-hdr span:hover{color:var(--text)}
+.sort-hdr span.active{color:var(--amber)}
+/* Factor tooltip inline */
+.ft-row{display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px solid var(--borderS);font-size:9px;gap:4px}
+.ft-name{color:var(--dim);font-family:var(--mono);font-size:8px;display:flex;align-items:center;gap:2px}
+/* Systems */
+.sys-grid{display:grid;grid-template-columns:1fr;gap:6px;margin-bottom:6px}
+.sys-card{padding:8px;background:var(--surface);border-radius:5px;border:1px solid var(--border)}
+.sys-title{font-size:10px;font-weight:700;font-family:var(--mono);margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+.sys-kpis{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.kpi{padding:3px 5px;font-size:8px;font-family:var(--mono)}
+.kpi-name{color:var(--dim);letter-spacing:.03em}
+.kpi-val{font-weight:700;font-size:10px;margin-top:1px}
+.sys-pnl{font-size:14px;font-weight:700;font-family:var(--mono)}
+.sys-trades-log{margin-top:6px;max-height:120px;overflow-y:auto}
+.sys-trade-row{display:grid;grid-template-columns:48px 34px 50px 50px 1fr;gap:4px;padding:3px 5px;font-size:8px;font-family:var(--mono);border-bottom:1px solid var(--borderS)}
+.sys-hdr{font-size:7px;color:var(--dim);letter-spacing:.04em;padding:3px 5px;border-bottom:1px solid var(--borderS);display:grid;grid-template-columns:48px 34px 50px 50px 1fr;gap:4px}
+/* Systems multi-TF table */
+.sys-tbl{width:100%;border-collapse:collapse;font-size:9px;font-family:var(--mono)}
+.sys-tbl th{text-align:left;padding:5px 6px;font-size:8px;color:var(--dim);letter-spacing:.04em;border-bottom:1px solid var(--border);font-weight:500}
+.sys-tbl td{padding:4px 6px;border-bottom:1px solid var(--borderS)}
+.sys-tbl tr.sys-row{cursor:pointer}.sys-tbl tr.sys-row:hover{background:var(--surface)}
+.sys-tbl .tf-col{font-weight:700;color:var(--text)}
+.sys-section{margin-bottom:12px}
+.sys-section-title{font-size:11px;font-weight:700;font-family:var(--mono);padding:6px 0;display:flex;align-items:center;gap:6px}
+.sys-detail{background:var(--surface);border-radius:4px;margin:2px 0 6px;padding:6px 8px}
+.sys-detail-hdr{display:grid;grid-template-columns:65px 34px 72px 72px 58px 58px 50px;gap:4px;padding:3px 0;font-size:7px;color:var(--dim);letter-spacing:.04em;border-bottom:1px solid var(--borderS)}
+.sys-detail-row{display:grid;grid-template-columns:65px 34px 72px 72px 58px 58px 50px;gap:4px;padding:3px 0;font-size:8px;font-family:var(--mono);border-bottom:1px solid var(--borderS)}
+.sys-detail-row:last-child{border-bottom:none}
+.sys-toggle{font-size:8px;color:var(--dim);margin-left:4px}
+/* Data modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10000;display:none;align-items:center;justify-content:center}
+.modal-overlay.show{display:flex}
+.modal{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:20px;width:420px;max-width:90vw;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.modal h3{font-size:14px;margin-bottom:12px}
+.modal-info{font-size:11px;color:var(--dim);margin-bottom:12px;line-height:1.5}
+.modal-btns{display:flex;gap:8px;margin-top:14px}
+.modal-btn{flex:1;padding:8px;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--text);font-family:var(--mono);font-size:11px;cursor:pointer;text-align:center;transition:all .15s}
+.modal-btn:hover{background:var(--surfaceH)}
+.modal-btn.primary{background:var(--amberT);border-color:var(--amber);color:var(--amber)}
+.modal-btn.danger{background:var(--redT);border-color:var(--red);color:var(--red)}
+.modal-status{font-size:10px;margin-top:8px;color:var(--dim);font-family:var(--mono)}
+#import-file{display:none}
+</style>
+</head>
+<body class="light">
+
+<div class="hdr">
+  <div>
+    <h1>Order Flow Monitor <span style="font-size:10px;color:var(--dim);font-weight:400">v4.7</span></h1>
+    <div class="sub">BTC · BINANCE + COINBASE + HYPERLIQUID · REALTIME</div>
+  </div>
+  <div class="hdr-r">
+    <button class="pill" id="dataBtn" onclick="showDataModal()">💾 DATA</button>
+    <button class="pill" id="themeBtn" onclick="toggleTheme()">☀ LIGHT</button>
+    <button class="pill" id="soundBtn" onclick="toggleSound()">🔇 SOUND</button>
+    <div class="conn">
+      <div class="ci"><span class="dot" id="dot-binance"></span><span style="color:var(--bin)">BIN</span></div>
+      <div class="ci"><span class="dot" id="dot-coinbase"></span><span style="color:var(--cb)">CB</span></div>
+      <div class="ci"><span class="dot" id="dot-hyperliquid"></span><span style="color:var(--hl)">HL</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="sbar">
+  <span>Trades: <span class="v" id="s-tr">0</span></span>
+  <span>Vol: <span class="v" id="s-vol">$0K</span></span>
+  <span>Funding: <span class="v" id="s-fund">--</span></span>
+  <span>Whales: <span class="v" id="s-wh">0</span></span>
+  <span>Señales: <span class="v" id="s-al">0</span></span>
+  <span style="margin-left:auto">MODELO:</span>
+  <span class="spill" id="s-prob" style="background:var(--surface);color:var(--dim)">--</span>
+</div>
+
+<!-- Multi-TF Probability Grid -->
+<div class="g1">
+  <div class="panel">
+    <div class="ph">
+      <div style="display:flex;align-items:center;gap:3px">
+        <span>MODELO PROBABILÍSTICO · MULTI-TIMEFRAME</span>
+        <span class="ti" data-tip="Cada timeframe tiene ventana proporcional. 6 factores: <b>Imbalance</b> (25%), <b>CVD Trend</b> (20%), <b>Funding</b> (15%), <b>Whale Bias</b> (15%), <b>Vol Anomaly</b> (10%), <b>Aceleración</b> (15%). Click para seleccionar TF en chart.">?</span>
+      </div>
+    </div>
+    <div class="pb"><div class="mtf-grid" id="mtf-grid"></div></div>
+  </div>
+</div>
+
+<!-- Price Chart -->
+<div class="g1">
+  <div class="panel">
+    <div class="ph">
+      <div style="display:flex;align-items:center;gap:6px">
+        <span>PRECIO + CVD + FUNDING</span>
+        <span class="ti" data-tip="<b>Velas</b> desde trades reales. <b>Fondo</b>: imbalance. <b>Línea azul</b>: CVD. <b>◆ Diamantes</b>: whale trades (P99 + mín. absoluto). <b>Triángulos</b>: señales. <b>Barras inferiores</b>: funding rate.">?</span>
+        <div class="tfs" id="tf-sel"></div>
+      </div>
+      <span style="font-family:var(--mono);font-weight:700;font-size:12px" id="chart-price">$--</span>
+    </div>
+    <canvas id="cvs-price" height="280"></canvas>
+    <div class="fund-info">
+      <span class="fund-lbl">FUNDING</span>
+      <span class="fv" id="fv">--</span>
+      <span style="color:var(--dim);font-size:8px" id="fn">Próximo: --</span>
+      <span style="margin-left:auto;color:var(--dim);font-size:8px" id="whale-info">Whale P99: --</span>
+    </div>
+  </div>
+</div>
+
+<!-- Mid -->
+<div class="g3">
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <div class="panel">
+      <div class="ph"><span>FACTORES · <span id="detail-tf">5m</span></span></div>
+      <div class="pb" id="factor-details"></div>
+    </div>
+    <div class="panel" style="display:flex;flex-direction:column">
+      <div class="ph"><span>TAPE · <span id="tape-tf">5m</span></span><span class="ti" data-tip="Trades más recientes dentro de la ventana del <b>timeframe seleccionado</b>. Cambia de TF arriba para ver ventanas diferentes.">?</span></div>
+      <div class="expand-wrap collapsed" id="tape-wrap">
+        <div class="tscr" id="tape" style="max-height:none"><div class="te">Conectando...</div></div>
+      </div>
+      <button class="expand-btn" id="tape-expand" onclick="toggleExpand('tape')">▼ EXPANDIR</button>
+    </div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <div class="panel">
+      <div class="ph"><span>IMBALANCE · <span id="imb-window">120s</span></span></div>
+      <div class="pb">
+        <div style="display:flex;justify-content:space-between;font-size:8px;color:var(--dim);margin-bottom:3px"><span>SELL</span><span>BUY</span></div>
+        <div class="mtr"><div class="mtr-f" id="m-fill"></div><div class="mtr-c"></div><div class="mtr-d" id="m-dot"></div></div>
+        <div class="mtr-v" id="m-val">+0.0%</div>
+      </div>
+    </div>
+    <div class="exg">
+      <div class="exc"><div class="exn" style="color:var(--bin)">Binance</div><div style="text-align:right"><div class="exv" id="ev-binance">0.0%</div><div class="exvol" id="evo-binance">$0K</div></div></div>
+      <div class="exc"><div class="exn" style="color:var(--cb)">Coinbase</div><div style="text-align:right"><div class="exv" id="ev-coinbase">0.0%</div><div class="exvol" id="evo-coinbase">$0K</div></div></div>
+      <div class="exc"><div class="exn" style="color:var(--hl)">Hyperliquid</div><div style="text-align:right"><div class="exv" id="ev-hyperliquid">0.0%</div><div class="exvol" id="evo-hyperliquid">$0K</div></div></div>
+    </div>
+    <div class="panel"><div class="ph"><span>TIMELINE · <span id="tl-window">2H</span></span><span class="ti" data-tip="Vista comprimida del imbalance a lo largo del tiempo. La <b>ventana se adapta al timeframe</b> seleccionado: muestra un rango proporcional para dar contexto. Las barras muestran la dirección del imbalance (verde=compra, rojo=venta). Los <b>triángulos</b> marcan señales generadas. Útil para evaluar si las señales están acertando.">?</span></div><canvas id="cvs-tl" height="50"></canvas></div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <div class="panel" style="display:flex;flex-direction:column">
+      <div class="ph">
+        <div style="display:flex;align-items:center;gap:3px"><span>WHALES</span><span class="ti" data-tip="Doble filtro: <b>Percentil 99</b> (top 1% en ventana rolling 1000 trades) AND <b>mínimo absoluto</b> (mediana × 15). Solo se marca si supera ambos. Resultado: pocos diamantes, todos relevantes.">?</span></div>
+        <span style="font-family:var(--mono);font-size:8px" id="wt">--</span>
+      </div>
+      <div class="sort-hdr wlr" id="whale-sort-hdr">
+        <span data-col="ts" class="active" onclick="sortWhales('ts')">HORA ↓</span>
+        <span data-col="side" onclick="sortWhales('side')">DIR</span>
+        <span data-col="vol" onclick="sortWhales('vol')">VOL</span>
+        <span data-col="price" onclick="sortWhales('price')">PRECIO</span>
+      </div>
+      <div class="expand-wrap collapsed" id="whale-wrap">
+        <div class="lscr" id="whale-log" style="max-height:none"><div class="le">Calibrando...</div></div>
+      </div>
+      <button class="expand-btn" id="whale-expand" onclick="toggleExpand('whale')">▼ EXPANDIR</button>
+    </div>
+    <div class="panel" style="display:flex;flex-direction:column;min-height:0">
+      <div class="tabs" id="sig-tabs">
+        <div class="tab on" data-tab="high" onclick="setSigTab('high')">MUY ALTA · <span id="sig-tf-label">5m</span></div>
+        <div class="tab" data-tab="all" onclick="setSigTab('all')">TODAS</div>
+      </div>
+      <div class="expand-wrap collapsed" id="signals-wrap">
+        <div id="alert-log" style="flex:1"><div class="le">Esperando señales...</div></div>
+      </div>
+      <button class="expand-btn" id="signals-expand" onclick="toggleExpand('signals')">▼ EXPANDIR</button>
+    </div>
+  </div>
+</div>
+
+<!-- SISTEMAS · Full width -->
+<div class="g1">
+  <div class="panel">
+    <div class="ph">
+      <div style="display:flex;align-items:center;gap:4px">
+        <span>SISTEMAS · FOLLOW vs INVERSE · MULTI-TIMEFRAME</span>
+        <span class="ti" data-tip="<b>Sistema A (Follow)</b>: entra LONG en señal LONG MUY ALTA, SHORT en señal SHORT MUY ALTA. <b>Sistema B (Inverse)</b>: hace lo contrario. Cada TF tiene <b>cooldown proporcional</b>. Click en una fila para ver operaciones. <b>Coste/trade</b>: se resta de cada operación para simular fees+slippage reales.">?</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:9px">
+        <span style="color:var(--dim)">COSTE/TRADE:</span>
+        <div style="display:flex;align-items:center;gap:2px">
+          <button class="pill" style="padding:2px 5px;font-size:8px" onclick="adjCost(-0.02)">−</button>
+          <span id="cost-display" style="min-width:42px;text-align:center;font-weight:700">0.12%</span>
+          <button class="pill" style="padding:2px 5px;font-size:8px" onclick="adjCost(0.02)">+</button>
+        </div>
+        <span class="ti" data-tip="Coste estimado por trade (fees + slippage, round trip). <b>0.12%</b> = taker en Binance Futures. <b>0.04%</b> = maker con limit orders. Ajústalo según tu ejecución real. Se resta del P&L de cada operación.">?</span>
+      </div>
+    </div>
+    <div class="pb" id="systems-full"></div>
+  </div>
+</div>
+
+<!-- Footer -->
+<div style="margin-top:8px">
+  <div class="panel">
+    <div class="cf">
+      <div>Signal: prob ≥ 65% · Whale: P99 + mediana×15 · Cooldown: proporcional al TF · Coste: configurable</div>
+      <div style="color:var(--amber);margin-top:3px">v4.7.0 · Order Flow + Multi-TF Probability Model</div>
+      <div style="margin-top:2px;font-size:7px;opacity:.6">
+        v4.7.0 — Configurable fees+slippage, gross vs net P&L, per-trade cost deduction
+        · v4.6.0 — Per-TF cooldowns, expandable trade details
+        · v4.5.0 — Full-width systems, column fix, whale persist
+        · v4.4.0 — Layout, persistence · v4.3.0 — Systems A/B
+        · v4.0-4.2 — Multi-TF model, sortable, tooltips
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Data Modal -->
+<div class="modal-overlay" id="data-modal">
+  <div class="modal">
+    <h3>💾 Datos · Exportar / Importar</h3>
+    <div class="modal-info">
+      Exporta el histórico completo (trades, whales, señales, funding, CVD) para conservarlo entre sesiones o versiones. Importa un archivo guardado previamente para continuar donde lo dejaste.
+    </div>
+    <div style="font-size:10px;font-family:var(--mono);color:var(--dim);padding:8px;background:var(--surface);border-radius:4px;margin-bottom:8px">
+      <div>Trades en memoria: <span id="dm-trades" style="color:var(--text)">0</span></div>
+      <div>Velas (total TFs): <span id="dm-candles" style="color:var(--text)">0</span></div>
+      <div>Whales detectados: <span id="dm-whales" style="color:var(--text)">0</span></div>
+      <div>Señales generadas: <span id="dm-alerts" style="color:var(--text)">0</span></div>
+      <div>Puntos CVD: <span id="dm-cvd" style="color:var(--text)">0</span></div>
+      <div>Funding history: <span id="dm-fund" style="color:var(--text)">0</span></div>
+    </div>
+    <div class="modal-btns">
+      <button class="modal-btn primary" onclick="exportData()">📤 Exportar JSON</button>
+      <button class="modal-btn" onclick="document.getElementById('import-file').click()">📥 Importar JSON</button>
+      <button class="modal-btn danger" onclick="clearData()">🗑 Borrar datos</button>
+    </div>
+    <input type="file" id="import-file" accept=".json" onchange="importData(event)">
+    <div class="modal-status" id="dm-status"></div>
+    <div class="modal-btns" style="margin-top:8px">
+      <button class="modal-btn" onclick="hideDataModal()">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<div id="gtip"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// CONFIG
+// ═══════════════════════════════════════════════════════
+const VERSION='4.7.0';
+const TFS={
+  60000:{label:'1m',winSec:30,cvdLook:60,whaleLook:30000,cooldown:30000},
+  300000:{label:'5m',winSec:120,cvdLook:200,whaleLook:90000,cooldown:120000},
+  900000:{label:'15m',winSec:300,cvdLook:500,whaleLook:180000,cooldown:300000},
+  3600000:{label:'1h',winSec:900,cvdLook:1500,whaleLook:600000,cooldown:900000},
+  7200000:{label:'2h',winSec:1800,cvdLook:3000,whaleLook:1200000,cooldown:1800000},
+  14400000:{label:'4h',winSec:3600,cvdLook:6000,whaleLook:2400000,cooldown:3600000},
+  86400000:{label:'1d',winSec:7200,cvdLook:12000,whaleLook:7200000,cooldown:14400000},
+};
+const TF_KEYS=Object.keys(TFS).map(Number);
+const CFG={sigThresh:.65,cooldownMs:30000,maxTrades:10000,maxCandles:200,maxAlerts:500,maxWhales:5000,maxTimeline:120,
+  whaleWindowSize:1000,  // rolling window for percentile calc
+  whalePercentile:0.99,  // P99
+  whaleMedianMult:15,    // minimum = median * this
+};
+
+let selTF=300000;
+let sigTabMode='high';
+let isDark=false;
+let soundOn=false;
+let costPerTrade=0.12; // % round trip fees+slippage
+
+// ═══════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════
+let trades=[];
+let whaleLog=[];
+let alertLog=[];
+let timelineData=[];
+let lastAlertTimes={};TF_KEYS.forEach(k=>lastAlertTimes[k]=0);
+let fundingRate=null;
+let fundingNext=null;
+let fundingHistory=[];
+let prevImb={};TF_KEYS.forEach(k=>prevImb[k]=0);
+let imbAccel={};TF_KEYS.forEach(k=>imbAccel[k]=0);
+
+// Whale detection state
+let whaleWindow=[]; // rolling window of trade vol sizes
+let whaleP99=0;
+let whaleMedian=0;
+let whaleMinAbs=0;
+
+let candlesTF={};TF_KEYS.forEach(k=>candlesTF[k]=[]);
+let cvdData=[];
+let cvdCum=0;
+const connections={binance:'disconnected',coinbase:'disconnected',hyperliquid:'disconnected'};
+
+// Whale sort state
+let whaleSortCol='ts';
+let whaleSortAsc=false; // false = descending (newest first)
+
+// Expand state
+const expandState={whale:false,tape:false,signals:false};
+
+// Timeline window per TF (how much history to show)
+const TL_WINDOWS={60000:'2h',300000:'4h',900000:'8h',3600000:'24h',7200000:'48h',14400000:'4d',86400000:'7d'};
+const TL_SECS={60000:7200,300000:14400,900000:28800,3600000:86400,7200000:172800,14400000:345600,86400000:604800};
+
+// ═══════════════════════════════════════════════════════
+// THEME & SOUND
+// ═══════════════════════════════════════════════════════
+function toggleTheme(){isDark=!isDark;document.body.className=isDark?'dark':'light';document.getElementById('themeBtn').textContent=isDark?'🌙 DARK':'☀ LIGHT';requestAnimationFrame(()=>{drawChart();drawTL();});}
+function toggleSound(){soundOn=!soundOn;const b=document.getElementById('soundBtn');b.textContent=soundOn?'🔊 SOUND':'🔇 SOUND';b.classList.toggle('on',soundOn);if(soundOn)beep(880,.06);}
+let audioCtx=null;
+function beep(f,d){if(!soundOn)return;if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.connect(g);g.connect(audioCtx.destination);o.frequency.value=f;o.type='sine';g.gain.setValueAtTime(.1,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+d);o.start();o.stop(audioCtx.currentTime+d);}
+
+// Cost adjustment
+function adjCost(delta){
+  costPerTrade=Math.max(0,Math.round((costPerTrade+delta)*100)/100);
+  document.getElementById('cost-display').textContent=costPerTrade.toFixed(2)+'%';
+  renderSystems();
+}
+
+// ═══════════════════════════════════════════════════════
+// TOOLTIPS
+// ═══════════════════════════════════════════════════════
+const gtip=document.getElementById('gtip');
+document.addEventListener('mouseover',e=>{const el=e.target.closest('.ti[data-tip]');if(!el){gtip.style.display='none';return;}gtip.innerHTML=el.getAttribute('data-tip');gtip.style.display='block';const r=el.getBoundingClientRect();let l=r.left,t=r.bottom+5;if(l+280>innerWidth)l=innerWidth-290;if(l<5)l=5;if(t+180>innerHeight)t=r.top-gtip.offsetHeight-5;gtip.style.left=l+'px';gtip.style.top=t+'px';});
+document.addEventListener('mouseout',e=>{if(e.target.closest('.ti[data-tip]'))gtip.style.display='none';});
+
+// ═══════════════════════════════════════════════════════
+// TF SELECTOR
+// ═══════════════════════════════════════════════════════
+function buildTFSel(){document.getElementById('tf-sel').innerHTML=TF_KEYS.map(k=>`<button class="tfb${k===selTF?' on':''}" data-tf="${k}" onclick="pickTF(${k})">${TFS[k].label}</button>`).join('');}
+function pickTF(ms){selTF=ms;buildTFSel();document.getElementById('detail-tf').textContent=TFS[ms].label;document.getElementById('imb-window').textContent=TFS[ms].winSec+'s';document.getElementById('tape-tf').textContent=TFS[ms].label;document.getElementById('tl-window').textContent=TL_WINDOWS[ms]||'2H';document.getElementById('sig-tf-label').textContent=TFS[ms].label;drawChart();updateMTFGrid();renderAlerts();renderSystems();}
+buildTFSel();
+document.getElementById('detail-tf').textContent=TFS[selTF].label;
+document.getElementById('imb-window').textContent=TFS[selTF].winSec+'s';
+document.getElementById('tape-tf').textContent=TFS[selTF].label;
+document.getElementById('tl-window').textContent=TL_WINDOWS[selTF]||'2H';
+function setSigTab(m){sigTabMode=m;document.querySelectorAll('#sig-tabs .tab').forEach(t=>t.classList.toggle('on',t.dataset.tab===m));
+  renderAlerts();
+}
+
+// Expand/collapse — each box independent
+function toggleExpand(id){
+  expandState[id]=!expandState[id];
+  applyExpandState(id);
+}
+function applyExpandState(id){
+  const wrap=document.getElementById(id+'-wrap');
+  const btn=document.getElementById(id+'-expand');
+  if(!wrap||!btn)return;
+  if(expandState[id]){
+    wrap.classList.remove('collapsed');
+    wrap.classList.add('expanded');
+    btn.textContent='▲ CONTRAER';
+  } else {
+    wrap.classList.remove('expanded');
+    wrap.classList.add('collapsed');
+    btn.textContent='▼ EXPANDIR';
+  }
+}
+// Re-apply on every render to prevent DOM updates resetting classes
+function reapplyAllExpand(){
+  ['whale','tape','signals'].forEach(id=>applyExpandState(id));
+}
+
+// Whale sorting
+function sortWhales(col){
+  if(whaleSortCol===col)whaleSortAsc=!whaleSortAsc;
+  else{whaleSortCol=col;whaleSortAsc=col==='ts'?false:true;}
+  document.querySelectorAll('#whale-sort-hdr span').forEach(s=>{
+    const isActive=s.dataset.col===col;
+    s.classList.toggle('active',isActive);
+    if(isActive){
+      const arrows={ts:'HORA',side:'DIR',vol:'VOL',price:'PRECIO'};
+      s.textContent=arrows[col]+' '+(whaleSortAsc?'↑':'↓');
+    } else {
+      const labels={ts:'HORA',side:'DIR',vol:'VOL',price:'PRECIO'};
+      s.textContent=labels[s.dataset.col];
+    }
+  });
+  renderWhales();
+}
+
+// ═══════════════════════════════════════════════════════
+// DATA PERSISTENCE
+// ═══════════════════════════════════════════════════════
+function showDataModal(){
+  document.getElementById('dm-trades').textContent=trades.length;
+  document.getElementById('dm-candles').textContent=TF_KEYS.reduce((s,k)=>s+(candlesTF[k]||[]).length,0);
+  document.getElementById('dm-whales').textContent=whaleLog.length;
+  document.getElementById('dm-alerts').textContent=alertLog.length;
+  document.getElementById('dm-cvd').textContent=cvdData.length;
+  document.getElementById('dm-fund').textContent=fundingHistory.length;
+  document.getElementById('dm-status').textContent='';
+  document.getElementById('data-modal').classList.add('show');
+}
+function hideDataModal(){document.getElementById('data-modal').classList.remove('show');}
+
+function exportData(){
+  // Save candles WITH whale timestamps so diamonds survive import
+  const candlesClean={};
+  TF_KEYS.forEach(k=>{
+    candlesClean[k]=(candlesTF[k]||[]).map(c=>({
+      ts:c.ts,o:c.o,h:c.h,l:c.l,c:c.c,buyVol:c.buyVol,sellVol:c.sellVol,funding:c.funding,
+      whaleTimes:c.whales.map(w=>w.ts) // save whale timestamps per candle
+    }));
+  });
+  // Compute system stats for all TFs to include in export
+  const systemStats={};
+  TF_KEYS.forEach(k=>{
+    const tA=getSystemTrades(k,false);const tB=getSystemTrades(k,true);
+    systemStats[k]={follow:calcKPIs(tA),inverse:calcKPIs(tB),followTrades:tA,inverseTrades:tB};
+  });
+  const data={
+    version:VERSION,
+    exportedAt:new Date().toISOString(),
+    trades:trades,
+    candlesTF:candlesClean,
+    whaleLog:whaleLog,
+    alertLog:alertLog,
+    cvdData:cvdData,
+    cvdCum:cvdCum,
+    fundingHistory:fundingHistory,
+    timelineData:timelineData,
+    whaleWindow:whaleWindow,
+    systemStats:systemStats,
+  };
+  const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  const now=new Date();
+  a.download=`orderflow-${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}-${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  const totalCandles=TF_KEYS.reduce((s,k)=>s+(candlesTF[k]||[]).length,0);
+  document.getElementById('dm-status').textContent=`✅ Exportado: ${trades.length} trades, ${totalCandles} velas, ${whaleLog.length} whales, ${alertLog.length} señales`;
+}
+
+function importData(event){
+  const file=event.target.files[0];
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      const data=JSON.parse(e.target.result);
+      if(!data.trades||!Array.isArray(data.trades))throw new Error('Formato inválido');
+
+      // Merge trades: imported first, then current newer ones
+      const importedMaxTs=data.trades.length?Math.max(...data.trades.map(t=>t.ts)):0;
+      const newCurrentTrades=trades.filter(t=>t.ts>importedMaxTs);
+      trades=[...data.trades,...newCurrentTrades].slice(-CFG.maxTrades);
+
+      // Restore all state
+      if(data.whaleLog)whaleLog=data.whaleLog;
+      if(data.alertLog)alertLog=data.alertLog;
+      if(data.cvdData)cvdData=data.cvdData;
+      if(data.cvdCum!==undefined)cvdCum=data.cvdCum;
+      if(data.fundingHistory)fundingHistory=data.fundingHistory;
+      if(data.timelineData)timelineData=data.timelineData;
+      if(data.whaleWindow)whaleWindow=data.whaleWindow;
+
+      // Restore candles with whale diamonds
+      if(data.candlesTF){
+        // Build whale lookup by timestamp for fast matching
+        const whaleByTs={};
+        whaleLog.forEach(w=>{whaleByTs[w.ts]=w;});
+
+        TF_KEYS.forEach(k=>{
+          const key=String(k);
+          if(data.candlesTF[key]&&data.candlesTF[key].length){
+            candlesTF[k]=data.candlesTF[key].map(c=>{
+              const whales=[];
+              // Restore whales from saved timestamps
+              if(c.whaleTimes&&c.whaleTimes.length){
+                c.whaleTimes.forEach(ts=>{
+                  if(whaleByTs[ts]) whales.push(whaleByTs[ts]);
+                });
+              }
+              return{ts:c.ts,o:c.o,h:c.h,l:c.l,c:c.c,buyVol:c.buyVol,sellVol:c.sellVol,funding:c.funding,whales};
+            });
+          } else {
+            candlesTF[k]=[];
+          }
+        });
+        // Also re-attach any whales that weren't saved with whaleTimes (old format)
+        whaleLog.forEach(w=>{
+          TF_KEYS.forEach(ms=>{
+            const arr=candlesTF[ms];
+            const c=arr.find(c=>w.ts>=c.ts&&w.ts<c.ts+ms);
+            if(c&&!c.whales.includes(w))c.whales.push(w);
+          });
+        });
+        newCurrentTrades.forEach(t=>rebuildCandlesForTrade(t));
+      } else {
+        candlesTF={};TF_KEYS.forEach(k=>candlesTF[k]=[]);
+        trades.forEach(t=>rebuildCandlesForTrade(t));
+      }
+
+      recalcWhaleThresholds();
+      const totalCandles=TF_KEYS.reduce((s,k)=>s+(candlesTF[k]||[]).length,0);
+      document.getElementById('dm-status').textContent=`✅ Importado: ${data.trades.length} trades, ${totalCandles} velas de v${data.version||'?'} (${data.exportedAt||'?'})` + (newCurrentTrades.length?` + ${newCurrentTrades.length} nuevos`:'');
+
+      showDataModal();
+      drawChart();drawTL();renderAlerts();renderWhales();
+    }catch(err){
+      document.getElementById('dm-status').textContent='❌ Error: '+err.message;
+    }
+  };
+  reader.readAsText(file);
+  event.target.value='';
+}
+
+function clearData(){
+  if(!confirm('¿Borrar todos los datos en memoria? Los WebSockets seguirán recopilando.'))return;
+  trades=[];whaleLog=[];alertLog=[];cvdData=[];cvdCum=0;fundingHistory=[];timelineData=[];whaleWindow=[];
+  candlesTF={};TF_KEYS.forEach(k=>candlesTF[k]=[]);
+  lastAlertTimes={};TF_KEYS.forEach(k=>lastAlertTimes[k]=0);
+  prevImb={};TF_KEYS.forEach(k=>prevImb[k]=0);
+  imbAccel={};TF_KEYS.forEach(k=>imbAccel[k]=0);
+  whaleP99=0;whaleMedian=0;whaleMinAbs=0;
+  localStorage.removeItem('ofm-autosave');
+  showDataModal();drawChart();drawTL();renderAlerts();renderWhales();
+  document.getElementById('dm-status').textContent='🗑 Datos borrados. Recopilando de nuevo...';
+}
+
+function rebuildCandlesForTrade(t){
+  const vol=t.price*t.qty;
+  TF_KEYS.forEach(ms=>{
+    const cTs=Math.floor(t.ts/ms)*ms;
+    const arr=candlesTF[ms];
+    let c=arr.length&&arr[arr.length-1].ts===cTs?arr[arr.length-1]:null;
+    if(!c){c={ts:cTs,o:t.price,h:t.price,l:t.price,c:t.price,buyVol:0,sellVol:0,whales:[],funding:null};arr.push(c);if(arr.length>CFG.maxCandles)arr.shift();}
+    c.h=Math.max(c.h,t.price);c.l=Math.min(c.l,t.price);c.c=t.price;
+    if(t.side==='buy')c.buyVol+=vol;else c.sellVol+=vol;
+  });
+}
+
+// Auto-save to localStorage every 60s — saves EVERYTHING
+function autoSave(){
+  try{
+    const candlesClean={};
+    TF_KEYS.forEach(k=>{
+      candlesClean[k]=(candlesTF[k]||[]).map(c=>({ts:c.ts,o:c.o,h:c.h,l:c.l,c:c.c,buyVol:c.buyVol,sellVol:c.sellVol,funding:c.funding,whaleTimes:c.whales.map(w=>w.ts)}));
+    });
+    const data={version:VERSION,trades:trades,candlesTF:candlesClean,whaleLog,alertLog,cvdData,cvdCum,fundingHistory,timelineData,whaleWindow};
+    localStorage.setItem('ofm-autosave',JSON.stringify(data));
+  }catch(e){
+    // If too large, save minimal
+    try{
+      const candlesClean={};
+      TF_KEYS.forEach(k=>{candlesClean[k]=(candlesTF[k]||[]).map(c=>({ts:c.ts,o:c.o,h:c.h,l:c.l,c:c.c,buyVol:c.buyVol,sellVol:c.sellVol,funding:c.funding}));});
+      const data={version:VERSION,trades:trades.slice(-3000),candlesTF:candlesClean,whaleLog,alertLog,cvdData:cvdData.slice(-3000),cvdCum,fundingHistory:fundingHistory.slice(-1000),timelineData,whaleWindow};
+      localStorage.setItem('ofm-autosave',JSON.stringify(data));
+    }catch(e2){console.log('[AutoSave] Storage full');}
+  }
+}
+function autoLoad(){
+  try{
+    const raw=localStorage.getItem('ofm-autosave');
+    if(!raw)return;
+    const data=JSON.parse(raw);
+    if(!data.trades||!data.trades.length)return;
+    trades=data.trades;
+    if(data.whaleLog)whaleLog=data.whaleLog;
+    if(data.alertLog)alertLog=data.alertLog;
+    if(data.cvdData)cvdData=data.cvdData;
+    if(data.cvdCum!==undefined)cvdCum=data.cvdCum;
+    if(data.fundingHistory)fundingHistory=data.fundingHistory;
+    if(data.timelineData)timelineData=data.timelineData;
+    if(data.whaleWindow)whaleWindow=data.whaleWindow;
+
+    // Restore candles with whale diamonds
+    if(data.candlesTF){
+      const whaleByTs={};
+      whaleLog.forEach(w=>{whaleByTs[w.ts]=w;});
+      TF_KEYS.forEach(k=>{
+        const key=String(k);
+        if(data.candlesTF[key]&&data.candlesTF[key].length){
+          candlesTF[k]=data.candlesTF[key].map(c=>{
+            const whales=[];
+            if(c.whaleTimes&&c.whaleTimes.length){
+              c.whaleTimes.forEach(ts=>{if(whaleByTs[ts])whales.push(whaleByTs[ts]);});
+            }
+            return{ts:c.ts,o:c.o,h:c.h,l:c.l,c:c.c,buyVol:c.buyVol,sellVol:c.sellVol,funding:c.funding,whales};
+          });
+        }
+      });
+      // Fallback: also re-attach whales not covered by whaleTimes
+      whaleLog.forEach(w=>{
+        TF_KEYS.forEach(ms=>{
+          const arr=candlesTF[ms];
+          const c=arr.find(c=>w.ts>=c.ts&&w.ts<c.ts+ms);
+          if(c&&!c.whales.includes(w))c.whales.push(w);
+        });
+      });
+    } else {
+      candlesTF={};TF_KEYS.forEach(k=>candlesTF[k]=[]);
+      trades.forEach(t=>rebuildCandlesForTrade(t));
+    }
+    recalcWhaleThresholds();
+    console.log(`[AutoLoad] Restored ${trades.length} trades, ${TF_KEYS.reduce((s,k)=>s+(candlesTF[k]||[]).length,0)} candles, ${whaleLog.length} whales`);
+  }catch(e){console.log('[AutoLoad] Failed:',e);}
+}
+
+// ═══════════════════════════════════════════════════════
+// EXCHANGES
+// ═══════════════════════════════════════════════════════
+const EX={
+  binance:{name:'Binance',short:'BIN',ws:'wss://stream.binance.com:9443/ws/btcusdt@aggTrade',sub:null,
+    parse(d){const o=JSON.parse(d);return[{price:+o.p,qty:+o.q,side:o.m?'sell':'buy',ts:o.T||Date.now(),exchange:'binance'}];}},
+  coinbase:{name:'Coinbase',short:'CB',ws:'wss://ws-feed.exchange.coinbase.com',
+    sub:JSON.stringify({type:'subscribe',channels:[{name:'matches',product_ids:['BTC-USD']}]}),
+    parse(d){const o=JSON.parse(d);if(o.type!=='match'&&o.type!=='last_match')return null;return[{price:+o.price,qty:+o.size,side:o.side==='buy'?'sell':'buy',ts:Date.now(),exchange:'coinbase'}];}},
+  hyperliquid:{name:'Hyperliquid',short:'HL',ws:'wss://api.hyperliquid.xyz/ws',
+    sub:JSON.stringify({method:'subscribe',subscription:{type:'trades',coin:'BTC'}}),
+    parse(d){const o=JSON.parse(d);if(o.channel!=='trades'||!o.data)return null;const a=Array.isArray(o.data)?o.data:[o.data];return a.map(t=>({price:+t.px,qty:+t.sz,side:t.side==='B'?'buy':'sell',ts:t.time||Date.now(),exchange:'hyperliquid'}));}}
+};
+
+function connectEx(k){const ex=EX[k];try{const ws=new WebSocket(ex.ws);ws.onopen=()=>{connections[k]='connected';updDots();if(ex.sub)ws.send(ex.sub);};ws.onmessage=e=>{try{const p=ex.parse(e.data);if(p&&p.length){p.forEach(t=>{trades.push(t);procTrade(t);});if(trades.length>CFG.maxTrades)trades=trades.slice(-CFG.maxTrades);}}catch(e){}};ws.onerror=()=>{connections[k]='error';updDots();};ws.onclose=()=>{connections[k]='reconnecting';updDots();setTimeout(()=>connectEx(k),5000);};}catch(e){connections[k]='error';updDots();setTimeout(()=>connectEx(k),5000);}}
+
+function connectFunding(){try{const ws=new WebSocket('wss://fstream.binance.com/ws/btcusdt@markPrice@1s');ws.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.r!==undefined){fundingRate=parseFloat(d.r);fundingHistory.push({ts:Date.now(),rate:fundingRate});if(fundingHistory.length>5000)fundingHistory=fundingHistory.slice(-3000);}if(d.T)fundingNext=d.T;}catch(e){}};ws.onclose=()=>setTimeout(connectFunding,5000);ws.onerror=()=>{};}catch(e){setTimeout(connectFunding,5000);}}
+
+function updDots(){for(const k of Object.keys(EX))document.getElementById(`dot-${k}`).className=`dot ${connections[k]}`;}
+
+// ═══════════════════════════════════════════════════════
+// WHALE DETECTION (P99 + Median absolute minimum)
+// ═══════════════════════════════════════════════════════
+function recalcWhaleThresholds(){
+  if(whaleWindow.length<50)return;
+  const sorted=[...whaleWindow].sort((a,b)=>a-b);
+  const p99Idx=Math.floor(sorted.length*CFG.whalePercentile);
+  whaleP99=sorted[Math.min(p99Idx,sorted.length-1)];
+  const midIdx=Math.floor(sorted.length*0.5);
+  whaleMedian=sorted[midIdx];
+  whaleMinAbs=whaleMedian*CFG.whaleMedianMult;
+}
+
+function isWhale(vol){
+  if(whaleWindow.length<50)return false;
+  return vol>=whaleP99 && vol>=whaleMinAbs;
+}
+
+// ═══════════════════════════════════════════════════════
+// TRADE PROCESSING
+// ═══════════════════════════════════════════════════════
+function procTrade(t){
+  const vol=t.price*t.qty;
+
+  // Update candles for ALL timeframes
+  TF_KEYS.forEach(ms=>{
+    const cTs=Math.floor(t.ts/ms)*ms;
+    const arr=candlesTF[ms];
+    let c=arr.length&&arr[arr.length-1].ts===cTs?arr[arr.length-1]:null;
+    if(!c){const fr=fundingRate!==null?fundingRate:null;c={ts:cTs,o:t.price,h:t.price,l:t.price,c:t.price,buyVol:0,sellVol:0,whales:[],funding:fr};arr.push(c);if(arr.length>CFG.maxCandles)arr.shift();}
+    c.h=Math.max(c.h,t.price);c.l=Math.min(c.l,t.price);c.c=t.price;
+    if(t.side==='buy')c.buyVol+=vol;else c.sellVol+=vol;
+    if(fundingRate!==null)c.funding=fundingRate;
+  });
+
+  // CVD
+  const delta=t.side==='buy'?vol:-vol;
+  cvdCum+=delta;
+  cvdData.push({ts:t.ts,cvd:cvdCum});
+  if(cvdData.length>10000)cvdData=cvdData.slice(-7000);
+
+  // Whale rolling window
+  whaleWindow.push(vol);
+  if(whaleWindow.length>CFG.whaleWindowSize)whaleWindow.shift();
+
+  // Recalc thresholds periodically (every 50 trades to avoid sorting every tick)
+  if(whaleWindow.length%50===0)recalcWhaleThresholds();
+
+  // Check if this trade is a whale
+  if(isWhale(vol)){
+    const sigma=whaleP99>0?((vol/whaleP99)-1).toFixed(1):'?';
+    const w={ts:t.ts,side:t.side,vol,price:t.price,exchange:t.exchange,sigma,pctile:'P99+'};
+    whaleLog.unshift(w);if(whaleLog.length>CFG.maxWhales)whaleLog.length=CFG.maxWhales;
+    TF_KEYS.forEach(ms=>{const arr=candlesTF[ms];if(arr.length)arr[arr.length-1].whales.push(w);});
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// CALCULATIONS
+// ═══════════════════════════════════════════════════════
+function calcImb(winSec){
+  const now=Date.now(),cut=now-winSec*1000;
+  const recent=trades.filter(t=>t.ts>cut);
+  let bV=0,sV=0;const byEx={};
+  recent.forEach(t=>{const v=t.price*t.qty;if(t.side==='buy')bV+=v;else sV+=v;if(!byEx[t.exchange])byEx[t.exchange]={buy:0,sell:0};if(t.side==='buy')byEx[t.exchange].buy+=v;else byEx[t.exchange].sell+=v;});
+  const total=bV+sV;return{buyVol:bV,sellVol:sV,total,imbalance:total>0?(bV-sV)/total:0,byExchange:byEx,tradeCount:recent.length};
+}
+
+function calcCVDTrend(lookback){
+  if(cvdData.length<10)return 0;
+  const r=cvdData.slice(-lookback);if(r.length<2)return 0;
+  const diff=r[r.length-1].cvd-r[0].cvd;
+  const avgVol=whaleMedian||1;
+  return Math.max(-1,Math.min(1,diff/(avgVol*60)));
+}
+
+function calcWhaleBias(lookMs){
+  const now=Date.now();const r=whaleLog.filter(w=>w.ts>now-lookMs);
+  if(!r.length)return 0;
+  let bV=0,sV=0;r.forEach(w=>{if(w.side==='buy')bV+=w.vol;else sV+=w.vol;});
+  const t=bV+sV;return t>0?(bV-sV)/t:0;
+}
+
+function calcConsensus(byEx){
+  const imbs=[];
+  for(const k of Object.keys(EX)){const d=byEx[k];if(!d)continue;const t=d.buy+d.sell;if(t>0)imbs.push((d.buy-d.sell)/t);}
+  if(imbs.length<2)return 1;
+  return(imbs.every(v=>v>=0)||imbs.every(v=>v<=0))?1:0.4;
+}
+
+function calcVolAnomaly(data){
+  if(!whaleMedian)return 0;
+  const avg=whaleMedian*data.tradeCount;
+  if(avg<=0)return 0;
+  return Math.max(-1,Math.min(1,(data.total/avg-1)*.5));
+}
+
+function calcFundingSignal(){
+  if(fundingRate===null)return 0;
+  return Math.max(-1,Math.min(1,-(fundingRate*100)/.05));
+}
+
+function sigmoid(x){return 1/(1+Math.exp(-x));}
+
+function calcProb(tfMs){
+  const tf=TFS[tfMs];const data=calcImb(tf.winSec);
+  const imb=data.imbalance;const cvd=calcCVDTrend(tf.cvdLook);
+  const whale=calcWhaleBias(tf.whaleLook);const cons=calcConsensus(data.byExchange);
+  const volA=calcVolAnomaly(data);const fund=calcFundingSignal();
+  const newA=(imb-prevImb[tfMs])*2;
+  imbAccel[tfMs]=imbAccel[tfMs]*.7+newA*.3;prevImb[tfMs]=imb;
+  const accel=Math.max(-1,Math.min(1,imbAccel[tfMs]));
+  const W={imbalance:.25,cvd:.20,funding:.15,whale:.15,volAnomaly:.10,accel:.15};
+  const factors={imbalance:{val:imb,w:W.imbalance,label:'IMBALANCE'},cvd:{val:cvd,w:W.cvd,label:'CVD TREND'},funding:{val:fund,w:W.funding,label:'FUNDING'},whale:{val:whale,w:W.whale,label:'WHALE BIAS'},volAnomaly:{val:volA,w:W.volAnomaly,label:'VOL ANOMALY'},accel:{val:accel,w:W.accel,label:'ACELERACIÓN'}};
+  let raw=0;for(const f of Object.values(factors))raw+=f.val*f.w;raw*=cons;
+  const pBuy=sigmoid(raw*6);const pSell=1-pBuy;
+  let dir='NEUTRAL',prob=.5,conf='SIN SEÑAL';
+  if(pBuy>.5){dir='LONG';prob=pBuy;}else{dir='SHORT';prob=pSell;}
+  if(prob>=.80)conf='MUY ALTA';else if(prob>=.72)conf='ALTA';else if(prob>=.65)conf='MEDIA';else if(prob>=.55)conf='BAJA';else{dir='NEUTRAL';prob=Math.max(pBuy,pSell);conf='SIN SEÑAL';}
+  return{direction:dir,probability:prob,confidence:conf,pBuy,pSell,factors,consensus:cons,raw,data};
+}
+
+// ═══════════════════════════════════════════════════════
+// CHART
+// ═══════════════════════════════════════════════════════
+function drawChart(){
+  const canvas=document.getElementById('cvs-price');
+  const dpr=devicePixelRatio||1;
+  const W=canvas.parentElement.getBoundingClientRect().width,H=280;
+  canvas.width=W*dpr;canvas.height=H*dpr;canvas.style.height=H+'px';
+  const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);ctx.clearRect(0,0,W,H);
+
+  const cndls=candlesTF[selTF]||[];
+  if(cndls.length<2){ctx.fillStyle=cs('--dim');ctx.font='10px Inter';ctx.fillText('Recopilando datos para '+TFS[selTF].label+'...',W/2-80,100);return;}
+
+  const fundH=40;const pad={t:8,r:54,b:16,l:6};
+  const priceH=H-pad.t-pad.b-fundH-8;
+  const n=cndls.length;const bW=Math.max(3,Math.floor((W-pad.l-pad.r)/n)-2);const gap=1;
+
+  let minP=Infinity,maxP=-Infinity;
+  cndls.forEach(c=>{minP=Math.min(minP,c.l);maxP=Math.max(maxP,c.h);});
+  const pR=maxP-minP||1;const pY=p=>pad.t+priceH-((p-minP)/pR)*priceH;
+
+  const cCVDs=[];
+  cndls.forEach(c=>{const pts=cvdData.filter(d=>d.ts>=c.ts&&d.ts<c.ts+selTF);cCVDs.push(pts.length?pts[pts.length-1].cvd:(cCVDs.length?cCVDs[cCVDs.length-1]:cvdCum));});
+  let mnC=Math.min(...cCVDs),mxC=Math.max(...cCVDs);const cR=mxC-mnC||1;
+  const cY=v=>pad.t+priceH-((v-mnC)/cR)*priceH;
+
+  ctx.strokeStyle=cs('--gridLine');ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){const y=pad.t+(priceH*i/4);ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(W-pad.r,y);ctx.stroke();}
+
+  cndls.forEach((c,i)=>{
+    const x=pad.l+i*(bW+gap);const tV=c.buyVol+c.sellVol;const imb=tV>0?(c.buyVol-c.sellVol)/tV:0;
+    const al=Math.min(.18,Math.abs(imb)*.28);
+    ctx.fillStyle=imb>=0?`rgba(22,163,74,${al})`:`rgba(220,38,38,${al})`;
+    ctx.fillRect(x,pad.t,bW,priceH);
+    const isG=c.c>=c.o;const bTop=pY(Math.max(c.o,c.c)),bBot=pY(Math.min(c.o,c.c)),bH=Math.max(1,bBot-bTop);
+    ctx.strokeStyle=isG?cs('--cUpW'):cs('--cDnW');ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(x+bW/2,pY(c.h));ctx.lineTo(x+bW/2,pY(c.l));ctx.stroke();
+    ctx.fillStyle=isG?cs('--cUpA'):cs('--cDnA');ctx.fillRect(x+1,bTop,bW-2,bH);
+
+    // Whale diamonds
+    c.whales.forEach(w=>{
+      const wx=x+bW/2,wy=pY(w.price);
+      ctx.save();ctx.translate(wx,wy);ctx.rotate(Math.PI/4);
+      ctx.fillStyle='rgba(217,119,6,0.9)';ctx.fillRect(-4,-4,8,8);
+      ctx.strokeStyle=isDark?'rgba(255,255,255,0.8)':'rgba(0,0,0,0.6)';ctx.lineWidth=1.5;ctx.strokeRect(-4,-4,8,8);
+      ctx.restore();
+    });
+  });
+
+  // CVD line
+  ctx.strokeStyle=cs('--cvdLine');ctx.lineWidth=1.5;ctx.setLineDash([3,2]);ctx.beginPath();
+  cCVDs.forEach((v,i)=>{const x=pad.l+i*(bW+gap)+bW/2;i===0?ctx.moveTo(x,cY(v)):ctx.lineTo(x,cY(v));});
+  ctx.stroke();ctx.setLineDash([]);
+
+  // Signal triangles
+  alertLog.forEach(a=>{
+    if(a.tf!==selTF)return;
+    const ci=cndls.findIndex(c=>a.ts>=c.ts&&a.ts<c.ts+selTF);if(ci<0)return;
+    const x=pad.l+ci*(bW+gap)+bW/2;const isB=a.direction==='LONG';
+    const y=isB?pY(cndls[ci].l)+8:pY(cndls[ci].h)-8;
+    ctx.fillStyle=isB?cs('--green'):cs('--red');
+    ctx.beginPath();if(isB){ctx.moveTo(x,y);ctx.lineTo(x-4,y+6);ctx.lineTo(x+4,y+6);}else{ctx.moveTo(x,y);ctx.lineTo(x-4,y-6);ctx.lineTo(x+4,y-6);}ctx.fill();
+  });
+
+  // Price axis
+  ctx.fillStyle=cs('--dim');ctx.font='8px JetBrains Mono';ctx.textAlign='left';
+  for(let i=0;i<=4;i++){const p=minP+(pR*i/4);ctx.fillText('$'+p.toLocaleString(undefined,{maximumFractionDigits:0}),W-pad.r+3,pY(p)+3);}
+  ctx.fillStyle=cs('--blue')||'#3b82f6';ctx.font='7px JetBrains Mono';ctx.fillText('CVD',W-pad.r+3,pad.t+8);
+
+  // Funding bars
+  const fundTop=pad.t+priceH+8;const fundBot=H-pad.b;const fH=fundBot-fundTop;
+  const fundVals=cndls.map(c=>c.funding);const validF=fundVals.filter(v=>v!==null&&v!==undefined);
+  if(validF.length>0){
+    const maxF=Math.max(...validF.map(Math.abs),0.0001);const fMid=fundTop+fH/2;
+    ctx.strokeStyle=cs('--border');ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(pad.l,fMid);ctx.lineTo(W-pad.r,fMid);ctx.stroke();
+    cndls.forEach((c,i)=>{
+      if(c.funding===null||c.funding===undefined)return;
+      const x=pad.l+i*(bW+gap);const barH=Math.max(1,(Math.abs(c.funding)/maxF)*(fH/2-2));
+      const isPos=c.funding>=0;
+      ctx.fillStyle=isPos?`rgba(220,38,38,${0.3+Math.abs(c.funding)/maxF*0.5})`:`rgba(22,163,74,${0.3+Math.abs(c.funding)/maxF*0.5})`;
+      if(isPos)ctx.fillRect(x,fMid-barH,bW,barH);else ctx.fillRect(x,fMid,bW,barH);
+    });
+    ctx.fillStyle=cs('--dim');ctx.font='7px JetBrains Mono';ctx.textAlign='left';
+    ctx.fillText('FR',W-pad.r+3,fMid+3);
+  }
+
+  // Time labels
+  ctx.fillStyle=cs('--dim');ctx.font='8px JetBrains Mono';ctx.textAlign='center';
+  const step=Math.max(1,Math.floor(n/6));
+  for(let i=0;i<n;i+=step){const x=pad.l+i*(bW+gap)+bW/2;const d=new Date(cndls[i].ts);ctx.fillText(d.getHours()+':'+String(d.getMinutes()).padStart(2,'0'),x,H-2);}
+
+  if(cndls.length)document.getElementById('chart-price').textContent='$'+cndls[cndls.length-1].c.toLocaleString(undefined,{maximumFractionDigits:0});
+}
+
+function drawTL(){
+  const canvas=document.getElementById('cvs-tl');const dpr=devicePixelRatio||1;
+  const W=canvas.parentElement.getBoundingClientRect().width,H=50;
+  canvas.width=W*dpr;canvas.height=H*dpr;canvas.style.height=H+'px';
+  const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);ctx.clearRect(0,0,W,H);
+
+  // Filter timeline data to TF-aware window
+  const windowSec=TL_SECS[selTF]||7200;
+  const cutoff=Date.now()-windowSec*1000;
+  const visible=timelineData.filter(d=>d.ts>cutoff);
+
+  if(!visible.length){ctx.fillStyle=cs('--dim');ctx.font='9px Inter';ctx.fillText('Recopilando timeline...',W/2-40,H/2);return;}
+  const pad={t:3,r:3,b:10,l:3};const cw=W-pad.l-pad.r,ch=H-pad.t-pad.b;
+  const n=visible.length;const maxBars=Math.max(n,60);const bW=Math.max(2,Math.floor(cw/maxBars)-1);
+  visible.forEach((d,i)=>{const x=pad.l+i*(bW+1);const absI=Math.abs(d.imbalance);const bH=Math.max(1,absI*ch);const y=pad.t+(ch-bH)/2;ctx.fillStyle=d.imbalance>=0?`rgba(22,163,74,${.12+absI*.55})`:`rgba(220,38,38,${.12+absI*.55})`;ctx.fillRect(x,y,bW,bH);});
+  alertLog.forEach(a=>{const idx=visible.findIndex(d=>Math.abs(d.ts-a.ts)<60000);if(idx<0)return;const x=pad.l+idx*(bW+1)+bW/2;ctx.fillStyle=a.direction==='LONG'?'rgba(22,163,74,.85)':'rgba(220,38,38,.85)';ctx.beginPath();ctx.moveTo(x,H-pad.b);ctx.lineTo(x-2,H-pad.b+5);ctx.lineTo(x+2,H-pad.b+5);ctx.fill();});
+  ctx.fillStyle=cs('--dim');ctx.font='7px JetBrains Mono';ctx.textAlign='center';
+  if(n>10){[0,Math.floor(n/2),n-1].forEach(i=>{if(visible[i]){const x=pad.l+i*(bW+1)+bW/2;ctx.fillText(new Date(visible[i].ts).toLocaleTimeString(),x,H-1);}});}
+}
+
+function cs(v){return getComputedStyle(document.body).getPropertyValue(v).trim();}
+
+// ═══════════════════════════════════════════════════════
+// UI UPDATES
+// ═══════════════════════════════════════════════════════
+function updateMeter(imb){
+  const pct=((imb+1)/2)*100;const isBuy=imb>0,int=Math.abs(imb),isA=int>=.6;
+  const f=document.getElementById('m-fill');
+  if(isBuy){f.style.left='50%';f.style.width=(pct-50)+'%';f.style.background=`linear-gradient(90deg,rgba(22,163,74,.08),rgba(22,163,74,${.12+int*.45}))`;}
+  else{f.style.left=pct+'%';f.style.width=(50-pct)+'%';f.style.background=`linear-gradient(270deg,rgba(220,38,38,.08),rgba(220,38,38,${.12+int*.45}))`;}
+  const d=document.getElementById('m-dot');d.style.left=pct+'%';d.style.background=isBuy?'var(--green)':'var(--red)';
+  d.style.boxShadow=isA?`0 0 6px ${isBuy?'var(--green)':'var(--red)'}`:'none';
+  const v=document.getElementById('m-val');v.textContent=(imb>=0?'+':'')+(imb*100).toFixed(1)+'%';
+  v.style.color=isA?(isBuy?'var(--green)':'var(--red)'):'var(--dim)';
+}
+
+function updateExchanges(byEx){
+  for(const k of Object.keys(EX)){const d=byEx[k];const buy=d?d.buy:0,sell=d?d.sell:0,total=buy+sell;const pct=total>0?((buy-sell)/total)*100:0;
+    const ve=document.getElementById('ev-'+k);ve.textContent=(pct>=0?'+':'')+pct.toFixed(1)+'%';ve.style.color=pct>=0?'var(--green)':'var(--red)';
+    document.getElementById('evo-'+k).textContent='$'+(total/1000).toFixed(0)+'K';}
+}
+
+function updateFunding(){
+  const ve=document.getElementById('fv'),se=document.getElementById('s-fund');
+  if(fundingRate===null){ve.textContent='--';se.textContent='--';return;}
+  const p=(fundingRate*100).toFixed(4)+'%';ve.textContent=p;se.textContent=p;
+  const col=fundingRate>=0?'var(--red)':'var(--green)';ve.style.color=col;se.style.color=col;
+  const ne=document.getElementById('fn');
+  if(fundingNext){const diff=fundingNext-Date.now();if(diff>0){const h=Math.floor(diff/3600000);const m=Math.floor((diff%3600000)/60000);ne.textContent='Próximo: '+h+'h '+m+'m';}}
+  // Whale info
+  const wi=document.getElementById('whale-info');
+  if(whaleP99>0)wi.textContent=`Whale P99: $${(whaleP99/1000).toFixed(0)}K · Min: $${(whaleMinAbs/1000).toFixed(0)}K`;
+}
+
+function updateMTFGrid(){
+  const grid=document.getElementById('mtf-grid');let html='';let selProb=null;
+  TF_KEYS.forEach(k=>{const p=calcProb(k);if(k===selTF)selProb=p;const pct=Math.round(p.probability*100);
+    let col='var(--dim)';if(p.direction==='LONG')col=p.probability>=.72?'var(--green)':'color-mix(in srgb, var(--green) 60%, var(--dim))';
+    else if(p.direction==='SHORT')col=p.probability>=.72?'var(--red)':'color-mix(in srgb, var(--red) 60%, var(--dim))';
+    html+=`<div class="mtf-card${k===selTF?' sel':''}" onclick="pickTF(${k})"><div class="mtf-tf">${TFS[k].label}</div><div class="mtf-dir" style="color:${col}">${p.direction}</div><div class="mtf-prob" style="color:${col}">${p.direction==='NEUTRAL'?'--':pct+'%'}</div><div class="mtf-conf">${p.confidence}</div></div>`;
+  });
+  grid.innerHTML=html;
+  if(selProb)updateFactorDetails(selProb);
+  const sp=document.getElementById('s-prob');
+  if(selProb){const pct=Math.round(selProb.probability*100);sp.textContent=selProb.direction==='NEUTRAL'?'--':selProb.direction+' '+pct+'%';
+    sp.style.background=selProb.direction==='LONG'?'var(--greenT)':selProb.direction==='SHORT'?'var(--redT)':'var(--surface)';
+    sp.style.color=selProb.direction==='LONG'?'var(--green)':selProb.direction==='SHORT'?'var(--red)':'var(--dim)';}
+  return selProb;
+}
+
+function updateFactorDetails(p){
+  const tips={
+    imbalance:'Ratio (buyVol - sellVol) / totalVol en la ventana del TF. Valores extremos (>±0.5) indican presión direccional fuerte.',
+    cvd:'Pendiente del Cumulative Volume Delta. Si sube = acumulación neta de compras. Divergencia con precio = señal potente.',
+    funding:'Contrarian: funding negativo = shorts pagan, mercado sobrevendido (bullish). Positivo = longs pagan (bearish). Extremos >±0.03% son señal fuerte.',
+    whale:'Dirección neta de whale trades recientes. Si las ballenas compran en caída = absorción (bullish). Si venden en subida = distribución.',
+    volAnomaly:'Volumen actual vs media. Si el volumen es anormalmente alto confirma la señal. Volumen bajo = señal menos fiable.',
+    accel:'Velocidad de cambio del imbalance. Un imbalance que se acelera tiene más probabilidad de continuar que uno estable.'
+  };
+  const c=document.getElementById('factor-details');let html='';
+  for(const[k,f] of Object.entries(p.factors)){const pctF=Math.round(Math.abs(f.val)*100);const col=f.val>=0?'var(--green)':'var(--red)';const sign=f.val>=0?'+':'';
+    const tip=tips[k]||'';
+    html+=`<div class="ft-row"><span class="ft-name">${f.label} <span style="opacity:.5">${Math.round(f.w*100)}%</span>${tip?` <span class="ti" data-tip="${tip}">?</span>`:''}</span><span style="font-family:var(--mono);font-weight:700;color:${col}">${sign}${(f.val*100).toFixed(0)}</span></div><div style="height:3px;background:var(--surface);border-radius:2px;margin-bottom:5px;overflow:hidden"><div style="height:100%;width:${pctF}%;background:${col};border-radius:2px;transition:width .3s"></div></div>`;}
+  html+=`<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:9px;font-family:var(--mono)"><span style="color:var(--dim)">CONSENSO <span class="ti" data-tip="Si los 3 exchanges muestran la misma dirección = ×1.0 (consenso total). Si divergen = ×0.4 (señal debilitada). El consenso actúa como multiplicador del score final.">?</span></span><span style="font-weight:700;color:${p.consensus>=.8?'var(--green)':'var(--amber)'}">×${p.consensus.toFixed(2)}</span></div>`;
+  c.innerHTML=html;
+}
+
+function checkSignals(){
+  const now=Date.now();
+  TF_KEYS.forEach(tfMs=>{const p=calcProb(tfMs);
+    const cooldown=TFS[tfMs].cooldown||30000;
+    if(p.probability>=CFG.sigThresh&&p.direction!=='NEUTRAL'&&now-lastAlertTimes[tfMs]>cooldown&&p.data.total>0){
+      lastAlertTimes[tfMs]=now;const price=trades.length?trades[trades.length-1].price:0;
+      alertLog.unshift({ts:now,direction:p.direction,probability:p.probability,confidence:p.confidence,tf:tfMs,tfLabel:TFS[tfMs].label,price});
+      if(alertLog.length>CFG.maxAlerts)alertLog.length=CFG.maxAlerts;
+      if(tfMs===selTF){beep(p.direction==='LONG'?660:330,.25);if(p.probability>=.75)setTimeout(()=>beep(p.direction==='LONG'?880:220,.12),120);}
+    }});
+  renderAlerts();
+}
+
+function renderAlerts(){
+  if(sigTabMode==='systems')return; // systems tab handles its own rendering
+  const c=document.getElementById('alert-log');
+  let filtered=alertLog;
+  if(sigTabMode==='high')filtered=alertLog.filter(a=>a.confidence==='MUY ALTA'&&a.tf===selTF);
+  if(!filtered.length){c.innerHTML=`<div class="le">${sigTabMode==='high'?'Sin señales MUY ALTA en '+TFS[selTF].label+'...':'Esperando señales (≥65%)...'}</div>`;return;}
+  c.innerHTML=filtered.map((a,i)=>{const t=new Date(a.ts).toLocaleTimeString();const cls=a.direction==='LONG'?'buy':'sell';const pct=Math.round(a.probability*100);
+    return`<div class="lr alr${i===0?' fl':''}"><span style="color:var(--dim)">${t}</span><span class="db ${cls}">${a.direction}</span><span class="db tf">${a.tfLabel}</span><span style="color:var(--dim)">${pct}% ${a.confidence}</span><span style="text-align:right;color:var(--dim)">$${a.price.toLocaleString(undefined,{maximumFractionDigits:0})}</span></div>`;}).join('');
+  document.getElementById('s-al').textContent=alertLog.length;
+}
+
+// ═══════════════════════════════════════════════════════
+// SYSTEMS TRACKING
+// ═══════════════════════════════════════════════════════
+// System A: Follow MUY ALTA signals (LONG signal → buy, SHORT → sell)
+// System B: Inverse (LONG signal → sell, SHORT → buy)
+// Each trade opens on signal, closes on next opposing signal or same-TF signal
+function getSystemTrades(tfMs,inverse){
+  const signals=alertLog.filter(a=>a.confidence==='MUY ALTA'&&a.tf===tfMs).reverse(); // chronological
+  if(signals.length<2)return[];
+  const sysTrades=[];
+  for(let i=0;i<signals.length-1;i++){
+    const entry=signals[i];
+    const exit=signals[i+1];
+    const dir=inverse?(entry.direction==='LONG'?'SHORT':'LONG'):entry.direction;
+    const grossPnl=dir==='LONG'
+      ?((exit.price-entry.price)/entry.price)*100
+      :((entry.price-exit.price)/entry.price)*100;
+    const netPnl=grossPnl-costPerTrade;
+    sysTrades.push({entryTs:entry.ts,exitTs:exit.ts,dir,entryPrice:entry.price,exitPrice:exit.price,pnl:netPnl,grossPnl,holdMs:exit.ts-entry.ts});
+  }
+  return sysTrades;
+}
+
+function calcKPIs(trades){
+  if(!trades.length)return{count:0,wins:0,losses:0,winRate:0,totalPnl:0,avgWin:0,avgLoss:0,profitFactor:0,maxDD:0,avgHold:0,expectancy:0,best:0,worst:0};
+  const wins=trades.filter(t=>t.pnl>0);
+  const losses=trades.filter(t=>t.pnl<=0);
+  const totalPnl=trades.reduce((s,t)=>s+t.pnl,0);
+  const grossProfit=wins.reduce((s,t)=>s+t.pnl,0);
+  const grossLoss=Math.abs(losses.reduce((s,t)=>s+t.pnl,0));
+  const avgWin=wins.length?grossProfit/wins.length:0;
+  const avgLoss=losses.length?grossLoss/losses.length:0;
+  const profitFactor=grossLoss>0?grossProfit/grossLoss:grossProfit>0?Infinity:0;
+  const winRate=trades.length?(wins.length/trades.length)*100:0;
+  const avgHold=trades.reduce((s,t)=>s+t.holdMs,0)/trades.length;
+  const expectancy=trades.length?totalPnl/trades.length:0;
+  const best=Math.max(...trades.map(t=>t.pnl),0);
+  const worst=Math.min(...trades.map(t=>t.pnl),0);
+  let peak=0,dd=0,maxDD=0,cum=0;
+  trades.forEach(t=>{cum+=t.pnl;if(cum>peak)peak=cum;dd=peak-cum;if(dd>maxDD)maxDD=dd;});
+  return{count:trades.length,wins:wins.length,losses:losses.length,winRate,totalPnl,avgWin,avgLoss,profitFactor,maxDD,avgHold,expectancy,best,worst};
+}
+
+function formatHold(ms){
+  if(!ms)return'--';
+  if(ms<60000)return Math.round(ms/1000)+'s';
+  if(ms<3600000)return Math.round(ms/60000)+'m';
+  if(ms<86400000)return(ms/3600000).toFixed(1)+'h';
+  return(ms/86400000).toFixed(1)+'d';
+}
+
+function getOpenPnl(tfMs,inverse){
+  const signals=alertLog.filter(a=>a.confidence==='MUY ALTA'&&a.tf===tfMs);
+  if(!signals.length)return null;
+  const last=signals[0]; // most recent (alertLog is newest-first)
+  const cndls=candlesTF[tfMs];
+  const curPrice=cndls&&cndls.length?cndls[cndls.length-1].c:0;
+  if(!curPrice)return null;
+  const dir=inverse?(last.direction==='LONG'?'SHORT':'LONG'):last.direction;
+  const pnl=dir==='LONG'?((curPrice-last.price)/last.price)*100:((last.price-curPrice)/last.price)*100;
+  return{dir,pnl,entryPrice:last.price,curPrice};
+}
+
+// Track which TF detail rows are open
+const sysDetailOpen={follow:{},inverse:{}};
+
+function toggleSysDetail(system,tfMs){
+  const key=system==='follow'?'follow':'inverse';
+  sysDetailOpen[key][tfMs]=!sysDetailOpen[key][tfMs];
+  renderSystems();
+}
+
+function renderSystems(){
+  const panel=document.getElementById('systems-full');
+  if(!panel)return;
+
+  function pnlStr(v){return(v>=0?'+':'')+v.toFixed(3)+'%';}
+  function pfStr(v){return v===Infinity?'∞':v.toFixed(2);}
+  function fmtDate(ts){const d=new Date(ts);return d.getDate()+'/'+String(d.getMonth()+1).padStart(2,'0')+' '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');}
+
+  function renderTradeDetails(trds){
+    if(!trds.length)return'<div style="font-size:8px;color:var(--dimmer);padding:4px">Sin trades cerrados</div>';
+    return`<div class="sys-detail">
+      <div class="sys-detail-hdr"><span>FECHA</span><span>DIR</span><span>ENTRY</span><span>EXIT</span><span>GROSS</span><span>NET</span><span>HOLD</span></div>
+      ${trds.slice().reverse().map(t=>{
+        const gcol=t.grossPnl>=0?'var(--green)':'var(--red)';
+        const ncol=t.pnl>=0?'var(--green)':'var(--red)';
+        return`<div class="sys-detail-row">
+          <span style="color:var(--dim)">${fmtDate(t.entryTs)}</span>
+          <span class="db ${t.dir==='LONG'?'buy':'sell'}">${t.dir}</span>
+          <span>$${t.entryPrice.toLocaleString(undefined,{maximumFractionDigits:0})}</span>
+          <span>$${t.exitPrice.toLocaleString(undefined,{maximumFractionDigits:0})}</span>
+          <span style="color:${gcol}">${pnlStr(t.grossPnl)}</span>
+          <span style="color:${ncol};font-weight:700">${pnlStr(t.pnl)}</span>
+          <span style="color:var(--dim)">${formatHold(t.holdMs)}</span>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }
+
+  // Compute gross KPIs (cost=0) for comparison
+  function grossKPIs(tfMs,inverse){
+    const signals=alertLog.filter(a=>a.confidence==='MUY ALTA'&&a.tf===tfMs).reverse();
+    if(signals.length<2)return calcKPIs([]);
+    const trds=[];
+    for(let i=0;i<signals.length-1;i++){
+      const entry=signals[i],exit=signals[i+1];
+      const dir=inverse?(entry.direction==='LONG'?'SHORT':'LONG'):entry.direction;
+      const pnl=dir==='LONG'?((exit.price-entry.price)/entry.price)*100:((entry.price-exit.price)/entry.price)*100;
+      trds.push({pnl,holdMs:exit.ts-entry.ts});
+    }
+    return calcKPIs(trds);
+  }
+
+  function renderTable(title,desc,inverse){
+    const sysKey=inverse?'inverse':'follow';
+    let rows='';
+    TF_KEYS.forEach(tfMs=>{
+      const trds=getSystemTrades(tfMs,inverse);
+      const kpi=calcKPIs(trds); // net
+      const gkpi=grossKPIs(tfMs,inverse); // gross
+      const open=getOpenPnl(tfMs,inverse);
+      const signalCount=alertLog.filter(a=>a.confidence==='MUY ALTA'&&a.tf===tfMs).length;
+      const pnlCol=kpi.totalPnl>=0?'var(--green)':'var(--red)';
+      const gpnlCol=gkpi.totalPnl>=0?'var(--green)':'var(--red)';
+      const wrCol=kpi.winRate>=55?'var(--green)':kpi.winRate>=45?'var(--amber)':'var(--red)';
+      const pfCol=kpi.profitFactor>=1.5?'var(--green)':kpi.profitFactor>=1?'var(--amber)':'var(--red)';
+      const expCol=kpi.expectancy>=0?'var(--green)':'var(--red)';
+      const openStr=open?`<span style="color:${open.pnl>=0?'var(--green)':'var(--red)'}">${pnlStr(open.pnl)}</span>`:'<span style="color:var(--dim)">--</span>';
+      const openDirStr=open?`<span class="db ${open.dir==='LONG'?'buy':'sell'}" style="font-size:7px">${open.dir}</span>`:'';
+      const isOpen=sysDetailOpen[sysKey][tfMs];
+      const arrow=isOpen?'▾':'▸';
+      const cooldownMin=Math.round((TFS[tfMs].cooldown||30000)/60000);
+
+      rows+=`<tr class="sys-row" onclick="toggleSysDetail('${sysKey}',${tfMs})">
+        <td class="tf-col">${arrow} ${TFS[tfMs].label}<span class="sys-toggle">${cooldownMin}m</span></td>
+        <td style="color:var(--dim)">${signalCount}</td>
+        <td style="color:${gpnlCol}">${kpi.count?pnlStr(gkpi.totalPnl):'--'}</td>
+        <td style="color:${pnlCol};font-weight:700">${kpi.count?pnlStr(kpi.totalPnl):'--'}</td>
+        <td>${openDirStr} ${openStr}</td>
+        <td>${kpi.count}</td>
+        <td style="color:${wrCol}">${kpi.count?kpi.winRate.toFixed(0)+'%':'--'}</td>
+        <td style="color:${pfCol}">${kpi.count?pfStr(kpi.profitFactor):'--'}</td>
+        <td style="color:${expCol}">${kpi.count?pnlStr(kpi.expectancy):'--'}</td>
+        <td style="color:var(--red)">${kpi.count?'-'+kpi.maxDD.toFixed(3)+'%':'--'}</td>
+        <td>${kpi.count?formatHold(kpi.avgHold):'--'}</td>
+      </tr>`;
+      if(isOpen){
+        rows+=`<tr><td colspan="11" style="padding:0 6px 4px">${renderTradeDetails(trds)}</td></tr>`;
+      }
+    });
+
+    return`<div class="sys-section">
+      <div class="sys-section-title"><span>${title}</span><span class="ti" data-tip="${desc}">?</span></div>
+      <div style="overflow-x:auto">
+        <table class="sys-tbl">
+          <thead><tr>
+            <th>TF</th><th>SEÑALES</th><th>GROSS</th><th>NET</th><th>ABIERTA</th><th>TRADES</th>
+            <th>WIN%</th><th>PF</th><th>EXPECT.</th><th>MAX DD</th><th>HOLD</th>
+          </tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>`;
+  }
+
+  panel.innerHTML=
+    `<div style="font-size:8px;color:var(--dim);font-family:var(--mono);margin-bottom:4px">NET = GROSS − ${costPerTrade.toFixed(2)}% por trade (fees+slippage)</div>`+
+    renderTable('SISTEMA A · FOLLOW','<b>Sigue las señales</b>: entra LONG en señal LONG MUY ALTA, SHORT en señal SHORT MUY ALTA. <b>GROSS</b> = sin costes. <b>NET</b> = descontando '+costPerTrade.toFixed(2)+'% por trade.',false)+
+    renderTable('SISTEMA B · INVERSE','<b>Contrarian</b>: entra SHORT en señal LONG MUY ALTA, LONG en señal SHORT MUY ALTA. <b>GROSS</b> = sin costes. <b>NET</b> = descontando '+costPerTrade.toFixed(2)+'% por trade.',true);
+}
+
+function renderWhales(){
+  const c=document.getElementById('whale-log');
+  if(!whaleLog.length){c.innerHTML='<div class="le">Calibrando P99 (necesita ~50 trades)...</div>';return;}
+  // Sort whales
+  const sorted=[...whaleLog];
+  sorted.sort((a,b)=>{
+    let va,vb;
+    switch(whaleSortCol){
+      case 'ts':va=a.ts;vb=b.ts;break;
+      case 'side':va=a.side;vb=b.side;return whaleSortAsc?va.localeCompare(vb):vb.localeCompare(va);
+      case 'vol':va=a.vol;vb=b.vol;break;
+      case 'price':va=a.price;vb=b.price;break;
+      default:va=a.ts;vb=b.ts;
+    }
+    return whaleSortAsc?va-vb:vb-va;
+  });
+  c.innerHTML=sorted.slice(0,40).map((w,i)=>{const t=new Date(w.ts).toLocaleTimeString();const cls=w.side==='buy'?'buy':'sell';
+    const exK=w.exchange==='binance'?'bin':w.exchange==='coinbase'?'cb':'hl';
+    return`<div class="lr wlr${i===0&&whaleSortCol==='ts'?' fl':''}"><span style="color:var(--dim)">${t}</span><span class="db ${cls}">${w.side==='buy'?'BUY':'SELL'}</span><span style="color:var(--dim)">$${(w.vol/1000).toFixed(0)}K · <span style="color:var(--${exK})">${EX[w.exchange]?.short||'??'}</span></span><span style="text-align:right;color:var(--dim)">$${w.price.toLocaleString(undefined,{maximumFractionDigits:0})}</span></div>`;}).join('');
+  document.getElementById('s-wh').textContent=whaleLog.length;
+  if(whaleP99>0)document.getElementById('wt').textContent=`P99:$${(whaleP99/1000).toFixed(0)}K · Min:$${(whaleMinAbs/1000).toFixed(0)}K`;
+}
+
+function updateTape(){
+  const c=document.getElementById('tape');
+  const winMs=TFS[selTF].winSec*1000;
+  const now=Date.now();
+  const filtered=trades.filter(t=>t.ts>now-winMs);
+  const r=filtered.slice(-40).reverse();
+  if(!r.length){c.innerHTML='<div class="te">Sin trades en ventana '+TFS[selTF].label+'</div>';return;}
+  c.innerHTML=r.map((t,i)=>{const col=t.side==='buy'?'rgba(22,163,74,.7)':'rgba(220,38,38,.7)';const op=Math.max(.3,1-i*.02);
+    const exK=t.exchange==='binance'?'bin':t.exchange==='coinbase'?'cb':'hl';
+    return`<div class="tr" style="color:${col};opacity:${op}"><span style="font-size:7px;opacity:.5;color:var(--${exK})">${EX[t.exchange]?.short||'??'}</span><span>$${t.price.toLocaleString(undefined,{maximumFractionDigits:0})}</span><span>${t.qty.toFixed(4)}</span><span style="text-align:right;opacity:.4">${t.side.toUpperCase()}</span></div>`;}).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+// MAIN LOOPS
+// ═══════════════════════════════════════════════════════
+function fastTick(){
+  const data=calcImb(TFS[selTF].winSec);
+  updateMeter(data.imbalance);updateExchanges(data.byExchange);updateFunding();updateMTFGrid();checkSignals();
+  document.getElementById('s-tr').textContent=data.tradeCount;
+  document.getElementById('s-vol').textContent='$'+(data.total/1000).toFixed(0)+'K';
+}
+let sysTickCount=0;
+function chartTick(){drawChart();updateTape();renderWhales();reapplyAllExpand();sysTickCount++;if(sysTickCount%5===0)renderSystems();}
+function tlTick(){
+  const winSec=TFS[selTF]?TFS[selTF].winSec:30;
+  const d=calcImb(winSec);
+  timelineData.push({ts:Date.now(),imbalance:d.imbalance,tf:selTF});
+  // Keep data for max TL window (7 days worth)
+  const maxAge=604800*1000;
+  const cutoff=Date.now()-maxAge;
+  timelineData=timelineData.filter(t=>t.ts>cutoff);
+  drawTL();
+}
+
+// ═══════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════
+autoLoad(); // Restore from localStorage if available
+
+for(const k of Object.keys(EX))connectEx(k);
+connectFunding();
+
+setInterval(fastTick,600);
+setInterval(chartTick,1200);
+setInterval(tlTick,60000);
+setInterval(autoSave,60000); // Auto-save every 60s
+let tlB=setInterval(()=>{const d=calcImb(30);timelineData.push({ts:Date.now(),imbalance:d.imbalance});if(timelineData.length>CFG.maxTimeline)timelineData.shift();drawTL();},5000);
+setTimeout(()=>clearInterval(tlB),300000);
+
+window.addEventListener('resize',()=>{drawChart();drawTL();});
+console.log('%c Order Flow Monitor v'+VERSION+' ','background:#0a0b0e;color:#F0B90B;font-size:14px;padding:4px 12px;border-radius:4px');
+</script>
+</body>
+</html>
